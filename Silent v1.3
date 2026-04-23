@@ -1,0 +1,528 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+
+-- // DATA
+local BONE_PAIRS = {
+    {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"}, 
+    {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"}, 
+    {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"}, 
+    {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"}, 
+    {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}
+}
+
+local Settings = {
+    Active = true,
+    Aimbot = false,
+    AimbotSmooth = 5,
+    SilentAim = false,
+    SpinBot = false,
+    SpinSpeed = 20,
+    Speed = false,
+    SpeedKey = Enum.KeyCode.V,
+    NoClip = false,
+    NoClipKey = Enum.KeyCode.N,
+    MenuKey = Enum.KeyCode.Insert,
+    SpeedValue = 50,
+    ESP = false,
+    Boxes = false,
+    BoxFill = false, -- Added
+    ESPHealth = false, -- Added
+    Lines = false,
+    LinePos = "Bottom",
+    ESPName = false,
+    Charms = false,
+    HitboxSize = 10,
+    HitboxTrans = 0.5,
+    TeamCheck = true,
+    Visible = true,
+    MaxDistance = 500,
+    RainbowESP = false,
+    KillAll = false,
+}
+
+local ListeningForKey = nil
+local Connections = {} 
+local AllDrawingObjects = {} 
+local AllCharms = {}
+
+local function GetRainbowColor()
+    local t = tick() * 2
+    return Color3.fromHSV((t % 5) / 5, 1, 1)
+end
+
+-- // UI SETUP
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 250, 0, 620) -- Increased size for new toggles
+MainFrame.Position = UDim2.new(0.5, -125, 0.2, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+local Title = Instance.new("TextLabel", MainFrame)
+Title.Size = UDim2.new(1, -40, 0, 30)
+Title.Position = UDim2.new(0, 10, 0, 0)
+Title.Text = "Mayiza Cheats"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.BackgroundTransparency = 1
+Title.TextSize = 26
+Title.Font = Enum.Font.GothamBold
+Title.TextStrokeTransparency = 0.5
+
+local Subtitle = Instance.new("TextLabel", MainFrame)
+Subtitle.Size = UDim2.new(1, -40, 0, 18)
+Subtitle.Position = UDim2.new(0, 10, 0, 28)
+Subtitle.Text = "Silent X v1.3 - By Haskell"
+Subtitle.TextColor3 = Color3.fromRGB(0, 150, 255)
+Subtitle.TextXAlignment = Enum.TextXAlignment.Left
+Subtitle.BackgroundTransparency = 1
+Subtitle.TextSize = 14
+Subtitle.Font = Enum.Font.Gotham
+Subtitle.TextStrokeTransparency = 0
+Subtitle.TextStrokeColor3 = Color3.new(0, 0, 0)
+
+local CloseButton = Instance.new("TextButton", MainFrame)
+CloseButton.Size = UDim2.new(0, 30, 0, 30)
+CloseButton.Position = UDim2.new(1, -35, 0, 5)
+CloseButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+CloseButton.Text = "X"
+CloseButton.TextColor3 = Color3.new(1, 1, 1)
+
+local TabContainer = Instance.new("Frame", MainFrame)
+TabContainer.Size = UDim2.new(1, 0, 0, 30)
+TabContainer.Position = UDim2.new(0, 0, 0, 55)
+TabContainer.BackgroundTransparency = 1
+
+local CombatTab = Instance.new("Frame", MainFrame)
+CombatTab.Size = UDim2.new(1, 0, 1, -70)
+CombatTab.Position = UDim2.new(0, 0, 0, 90)
+CombatTab.BackgroundTransparency = 1
+
+local VisualsTab = Instance.new("Frame", MainFrame)
+VisualsTab.Size = UDim2.new(1, 0, 1, -70)
+VisualsTab.Position = UDim2.new(0, 0, 0, 90)
+VisualsTab.BackgroundTransparency = 1
+VisualsTab.Visible = false
+
+local SettingsTab = Instance.new("Frame", MainFrame)
+SettingsTab.Size = UDim2.new(1, 0, 1, -70)
+SettingsTab.Position = UDim2.new(0, 0, 0, 90)
+SettingsTab.BackgroundTransparency = 1
+SettingsTab.Visible = false
+
+-- // HELPERS
+local function CreateKeybindButton(parent, name, pos, defaultKey, callback)
+    local container = Instance.new("Frame", parent)
+    container.Size = UDim2.new(1, -20, 0, 35)
+    container.Position = pos
+    container.BackgroundTransparency = 1
+
+    local label = Instance.new("TextLabel", container)
+    label.Size = UDim2.new(0.6, 0, 1, 0)
+    label.Text = name
+    label.TextColor3 = Color3.new(1, 1, 1)
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.BackgroundTransparency = 1
+
+    local btn = Instance.new("TextButton", container)
+    btn.Size = UDim2.new(0.35, 0, 0.8, 0)
+    btn.Position = UDim2.new(0.65, 0, 0.1, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    btn.Text = defaultKey.Name
+    btn.TextColor3 = Color3.fromRGB(0, 150, 255)
+
+    btn.MouseButton1Click:Connect(function()
+        ListeningForKey = {Button = btn, Callback = callback}
+        btn.Text = "..."
+    end)
+    return btn
+end
+
+local function CreateToggle(parent, name, pos, default, callback)
+    local btn = Instance.new("TextButton", parent)
+    btn.Size = UDim2.new(1, -20, 0, 30)
+    btn.Position = pos
+    btn.Text = name .. ": " .. (default and "ON" or "OFF")
+    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.MouseButton1Click:Connect(function()
+        local state = not (btn.Text:find("ON") ~= nil)
+        btn.Text = name .. ": " .. (state and "ON" or "OFF")
+        callback(state)
+    end)
+    return btn
+end
+
+local function CreateCheckbox(parent, name, pos, default, callback)
+    local container = Instance.new("Frame", parent)
+    container.Size = UDim2.new(1, -20, 0, 30)
+    container.Position = pos
+    container.BackgroundTransparency = 1
+    local label = Instance.new("TextLabel", container)
+    label.Size = UDim2.new(1, -40, 1, 0)
+    label.Position = UDim2.new(0, 10, 0, 0)
+    label.Text = name
+    label.TextColor3 = Color3.new(1, 1, 1)
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.BackgroundTransparency = 1
+    local box = Instance.new("TextButton", container)
+    box.Size = UDim2.new(0, 20, 0, 20)
+    box.Position = UDim2.new(1, -25, 0.5, -10)
+    box.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    box.Text = default and "X" or ""
+    box.TextColor3 = Color3.fromRGB(0, 150, 255)
+    box.Font = Enum.Font.SourceSansBold
+    box.MouseButton1Click:Connect(function()
+        local state = box.Text == ""
+        box.Text = state and "X" or ""
+        callback(state)
+    end)
+    return box
+end
+
+local function CreateSlider(parent, name, pos, min, max, default, callback)
+    local label = Instance.new("TextLabel", parent)
+    label.Size = UDim2.new(1, 0, 0, 20) label.Position = pos
+    label.Text = name .. ": " .. default label.TextColor3 = Color3.new(0.8, 0.8, 0.8) label.BackgroundTransparency = 1
+    local bar = Instance.new("Frame", parent)
+    bar.Size = UDim2.new(0.8, 0, 0, 6) bar.Position = pos + UDim2.new(0.1, 0, 0, 22) bar.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    local btn = Instance.new("TextButton", bar)
+    btn.Size = UDim2.new(0, 14, 0, 14) btn.AnchorPoint = Vector2.new(0.5, 0.5) btn.Position = UDim2.new((default - min) / (max - min), 0, 0.5, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(0, 150, 255) btn.Text = ""
+    local dragging = false
+    btn.MouseButton1Down:Connect(function() dragging = true end)
+    table.insert(Connections, UserInputService.InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            local percent = math.clamp((input.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+            btn.Position = UDim2.new(percent, 0, 0.5, 0)
+            local rawVal = min + (max - min) * percent
+            local val = (max <= 1) and math.floor(rawVal * 100) / 100 or math.floor(rawVal)
+            label.Text = name .. ": " .. val callback(val)
+        end
+    end))
+    table.insert(Connections, UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end end))
+end
+
+-- // TABS
+local CombatBtn = Instance.new("TextButton", TabContainer)
+CombatBtn.Size = UDim2.new(0.33, 0, 1, 0)
+CombatBtn.Text = "Combat"
+CombatBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+CombatBtn.TextColor3 = Color3.new(1, 1, 1)
+CombatBtn.MouseButton1Click:Connect(function() CombatTab.Visible = true VisualsTab.Visible = false SettingsTab.Visible = false end)
+
+local VisualsBtn = Instance.new("TextButton", TabContainer)
+VisualsBtn.Size = UDim2.new(0.33, 0, 1, 0)
+VisualsBtn.Position = UDim2.new(0.33, 0, 0, 0)
+VisualsBtn.Text = "ESP"
+VisualsBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+VisualsBtn.TextColor3 = Color3.new(1, 1, 1)
+VisualsBtn.MouseButton1Click:Connect(function() VisualsTab.Visible = true CombatTab.Visible = false SettingsTab.Visible = false end)
+
+local SettingsBtn = Instance.new("TextButton", TabContainer)
+SettingsBtn.Size = UDim2.new(0.34, 0, 1, 0)
+SettingsBtn.Position = UDim2.new(0.66, 0, 0, 0)
+SettingsBtn.Text = "Settings"
+SettingsBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+SettingsBtn.TextColor3 = Color3.new(1, 1, 1)
+SettingsBtn.MouseButton1Click:Connect(function() SettingsTab.Visible = true CombatTab.Visible = false VisualsTab.Visible = false end)
+
+-- // COMBAT CONTENT
+CreateToggle(CombatTab, "Aimbot IA", UDim2.new(0, 10, 0, 10), false, function(v) Settings.Aimbot = v end)
+CreateToggle(CombatTab, "Silent X", UDim2.new(0, 10, 0, 45), false, function(v) Settings.SilentAim = v end)
+CreateToggle(CombatTab, "Spin Bot", UDim2.new(0, 10, 0, 80), false, function(v) Settings.SpinBot = v end)
+
+local SpeedLabel = Instance.new("TextLabel", CombatTab)
+SpeedLabel.Size = UDim2.new(1, -20, 0, 30)
+SpeedLabel.Position = UDim2.new(0, 10, 0, 115)
+SpeedLabel.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+SpeedLabel.TextColor3 = Color3.new(1, 0, 0)
+SpeedLabel.Text = "Speed ["..Settings.SpeedKey.Name.."]: OFF"
+SpeedLabel.BorderSizePixel = 0
+
+local NoClipLabel = Instance.new("TextLabel", CombatTab)
+NoClipLabel.Size = UDim2.new(1, -20, 0, 30)
+NoClipLabel.Position = UDim2.new(0, 10, 0, 150)
+NoClipLabel.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+NoClipLabel.TextColor3 = Color3.new(1, 0, 0)
+NoClipLabel.Text = "WallHack ["..Settings.NoClipKey.Name.."]: OFF"
+NoClipLabel.BorderSizePixel = 0
+
+CreateSlider(CombatTab, "Speed Value", UDim2.new(0, 0, 0, 190), 16, 250, 50, function(v) Settings.SpeedValue = v end)
+CreateSlider(CombatTab, "Aimbot Smooth", UDim2.new(0, 0, 0, 235), 1, 20, 5, function(v) Settings.AimbotSmooth = v end)
+CreateSlider(CombatTab, "Hitbox Size", UDim2.new(0, 0, 0, 280), 2, 60, 10, function(v) Settings.HitboxSize = v end)
+CreateSlider(CombatTab, "Hitbox Trans", UDim2.new(0, 0, 0, 325), 0, 1, 0.5, function(v) Settings.HitboxTrans = v end)
+CreateSlider(CombatTab, "Spin Speed", UDim2.new(0, 0, 0, 370), 1, 100, 20, function(v) Settings.SpinSpeed = v end)
+
+-- // VISUALS CONTENT
+CreateCheckbox(VisualsTab, "Skeleton ESP", UDim2.new(0, 0, 0, 10), false, function(v) Settings.ESP = v end)
+CreateCheckbox(VisualsTab, "Box ESP", UDim2.new(0, 0, 0, 40), false, function(v) Settings.Boxes = v end)
+CreateCheckbox(VisualsTab, "Box Fill", UDim2.new(0, 0, 0, 70), false, function(v) Settings.BoxFill = v end)
+CreateCheckbox(VisualsTab, "ESP Health", UDim2.new(0, 0, 0, 100), false, function(v) Settings.ESPHealth = v end)
+CreateCheckbox(VisualsTab, "ESP Name", UDim2.new(0, 0, 0, 130), false, function(v) Settings.ESPName = v end)
+CreateCheckbox(VisualsTab, "ESP Lines", UDim2.new(0, 0, 0, 160), false, function(v) Settings.Lines = v end)
+CreateCheckbox(VisualsTab, "Rainbow ESP", UDim2.new(0, 0, 0, 335), false, function(v) Settings.RainbowESP = v end)
+
+local LinePosBtn = Instance.new("TextButton", VisualsTab)
+LinePosBtn.Size = UDim2.new(1, -20, 0, 30)
+LinePosBtn.Position = UDim2.new(0, 10, 0, 195)
+LinePosBtn.Text = "Line Position: " .. Settings.LinePos
+LinePosBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+LinePosBtn.TextColor3 = Color3.new(1, 1, 1)
+LinePosBtn.MouseButton1Click:Connect(function()
+    if Settings.LinePos == "Bottom" then Settings.LinePos = "Middle"
+    elseif Settings.LinePos == "Middle" then Settings.LinePos = "Top"
+    else Settings.LinePos = "Bottom" end
+    LinePosBtn.Text = "Line Position: " .. Settings.LinePos
+end)
+CreateCheckbox(VisualsTab, "Charms", UDim2.new(0, 0, 0, 235), false, function(v) Settings.Charms = v end)
+CreateCheckbox(VisualsTab, "Team Check", UDim2.new(0, 0, 0, 265), true, function(v) Settings.TeamCheck = v end)
+CreateSlider(VisualsTab, "Max Distance", UDim2.new(0, 0, 0, 305), 50, 3000, 500, function(v) Settings.MaxDistance = v end)
+
+-- // SETTINGS CONTENT
+CreateKeybindButton(SettingsTab, "Speed Keybind", UDim2.new(0, 10, 0, 10), Settings.SpeedKey, function(key) 
+    Settings.SpeedKey = key 
+    SpeedLabel.Text = "Speed ["..key.Name.."]: " .. (Settings.Speed and "ON" or "OFF")
+end)
+
+CreateKeybindButton(SettingsTab, "WallHack Keybind", UDim2.new(0, 10, 0, 50), Settings.NoClipKey, function(key) 
+    Settings.NoClipKey = key 
+    NoClipLabel.Text = "WallHack ["..Settings.NoClipKey.Name.."]: " .. (Settings.NoClip and "ON" or "OFF")
+end)
+
+CreateKeybindButton(SettingsTab, "Menu Keybind", UDim2.new(0, 10, 0, 90), Settings.MenuKey, function(key) 
+    Settings.MenuKey = key 
+end)
+
+-- // LOGIC FUNCTIONS
+local function IsEnemy(player)
+    if not Settings.TeamCheck then return true end
+    if not player or player == LocalPlayer then return false end
+    if player.Neutral then return true end
+    if player.Team and LocalPlayer.Team then return player.Team ~= LocalPlayer.Team end
+    return player.TeamColor ~= LocalPlayer.TeamColor
+end
+
+local function ApplyPlayerLogic(player)
+    if player == LocalPlayer then return end
+    
+    local lines = {}
+    local box = Drawing.new("Square")
+    local boxFill = Drawing.new("Square") -- New
+    local healthBarOutline = Drawing.new("Square") -- New
+    local healthBar = Drawing.new("Square") -- New
+    local tracer = Drawing.new("Line")
+    local nameTag = Drawing.new("Text")
+    
+    -- Properly initialize skeleton lines
+    for i = 1, #BONE_PAIRS do
+        local l = Drawing.new("Line")
+        l.Thickness = 1
+        l.Color = Color3.new(1,1,1)
+        l.Visible = false
+        lines[i] = l
+        table.insert(AllDrawingObjects, l)
+    end
+    
+    box.Thickness, box.Filled, box.Color, box.Visible = 1, false, Color3.new(1, 1, 1), false
+    table.insert(AllDrawingObjects, box)
+    
+    boxFill.Filled, boxFill.Transparency, boxFill.Visible = true, 0.4, false
+    table.insert(AllDrawingObjects, boxFill)
+
+    healthBarOutline.Thickness, healthBarOutline.Filled, healthBarOutline.Color, healthBarOutline.Visible = 1, true, Color3.new(0,0,0), false
+    table.insert(AllDrawingObjects, healthBarOutline)
+    
+    healthBar.Thickness, healthBar.Filled, healthBar.Visible = 1, true, false
+    table.insert(AllDrawingObjects, healthBar)
+
+    tracer.Thickness, tracer.Color, tracer.Visible = 1, Color3.new(1, 1, 1), false
+    table.insert(AllDrawingObjects, tracer)
+    nameTag.Size, nameTag.Center, nameTag.Outline, nameTag.Color, nameTag.Visible = 18, true, true, Color3.new(1, 1, 1), false
+    nameTag.Text = player.Name table.insert(AllDrawingObjects, nameTag)
+
+    local highlight = Instance.new("Highlight")
+    highlight.FillColor = Color3.new(1,0,0)
+    table.insert(AllCharms, highlight)
+
+    local playerConn = RunService.RenderStepped:Connect(function()
+        local char = player.Character
+        local myChar = LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") and myChar and myChar:FindFirstChild("HumanoidRootPart") then
+            local hrp = char.HumanoidRootPart
+            local hum = char:FindFirstChild("Humanoid")
+            local distance = (myChar.HumanoidRootPart.Position - hrp.Position).Magnitude
+            if distance <= Settings.MaxDistance and hum and hum.Health > 0 and IsEnemy(player) then
+                
+                -- Silent Aim / Hitbox Logic
+                if Settings.SilentAim then
+                    hrp.Size = Vector3.new(Settings.HitboxSize, Settings.HitboxSize, Settings.HitboxSize)
+                    hrp.Transparency = Settings.HitboxTrans
+                else
+                    hrp.Size = Vector3.new(2, 2, 1) hrp.Transparency = 1
+                end
+                
+                highlight.Parent, highlight.Enabled = char, Settings.Charms
+                local pos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+                
+                -- Box ESP
+                box.Visible = Settings.Boxes and onScreen
+                boxFill.Visible = Settings.Boxes and Settings.BoxFill and onScreen
+                if onScreen and (Settings.Boxes or Settings.BoxFill) then
+                    local color = Settings.RainbowESP and GetRainbowColor() or Color3.new(1,1,1)
+                    local sizeX, sizeY = 2500 / pos.Z, 4500 / pos.Z
+                    local boxPos = Vector2.new(pos.X - sizeX / 2, pos.Y - sizeY / 2)
+                    local boxSize = Vector2.new(sizeX, sizeY)
+                    
+                    box.Color, box.Size, box.Position = color, boxSize, boxPos
+                    boxFill.Color, boxFill.Size, boxFill.Position = color, boxSize, boxPos
+                    
+                    -- Health Bar Logic
+                    if Settings.ESPHealth then
+                        healthBarOutline.Visible = true
+                        healthBar.Visible = true
+                        
+                        local barSize = Vector2.new(2, boxSize.Y)
+                        local barPos = Vector2.new(boxPos.X - 5, boxPos.Y)
+                        
+                        healthBarOutline.Size = Vector2.new(4, boxSize.Y + 2)
+                        healthBarOutline.Position = Vector2.new(barPos.X - 1, barPos.Y - 1)
+                        
+                        healthBar.Size = Vector2.new(2, (hum.Health / hum.MaxHealth) * boxSize.Y)
+                        healthBar.Position = Vector2.new(barPos.X, barPos.Y + (boxSize.Y - healthBar.Size.Y))
+                        healthBar.Color = Color3.fromRGB(255, 0, 0):Lerp(Color3.fromRGB(0, 255, 0), hum.Health / hum.MaxHealth)
+                    else
+                        healthBarOutline.Visible = false
+                        healthBar.Visible = false
+                    end
+                else
+                    box.Visible, boxFill.Visible, healthBarOutline.Visible, healthBar.Visible = false, false, false, false
+                end
+                
+                -- Name ESP
+                nameTag.Visible = Settings.ESPName and onScreen
+                if nameTag.Visible then
+                    nameTag.Color = Settings.RainbowESP and GetRainbowColor() or Color3.new(1,1,1)
+                    local head = char:FindFirstChild("Head")
+                    if head then
+                        local headPos = Camera:WorldToViewportPoint(head.Position)
+                        nameTag.Position = Vector2.new(headPos.X, headPos.Y - 25)
+                    end
+                end
+                
+                -- Line ESP (Tracers)
+                tracer.Visible = Settings.Lines and onScreen
+                if tracer.Visible then
+                    tracer.Color = Settings.RainbowESP and GetRainbowColor() or Color3.new(1,1,1)
+                    local startPos = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                    if Settings.LinePos == "Top" then startPos = Vector2.new(Camera.ViewportSize.X / 2, 0)
+                    elseif Settings.LinePos == "Middle" then startPos = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2) end
+                    tracer.From, tracer.To = startPos, Vector2.new(pos.X, pos.Y)
+                end
+                
+                -- SKELETON ESP
+                if Settings.ESP and onScreen then
+                    for i, pair in ipairs(BONE_PAIRS) do
+                        local pA, pB = char:FindFirstChild(pair[1]), char:FindFirstChild(pair[2])
+                        if pA and pB then
+                            local vA, onA = Camera:WorldToViewportPoint(pA.Position)
+                            local vB, onB = Camera:WorldToViewportPoint(pB.Position)
+                            lines[i].Visible = onA and onB
+                            if lines[i].Visible then 
+                                lines[i].Color = Settings.RainbowESP and GetRainbowColor() or Color3.new(1,1,1)
+                                lines[i].From, lines[i].To = Vector2.new(vA.X, vA.Y), Vector2.new(vB.X, vB.Y) 
+                            end
+                        else lines[i].Visible = false end
+                    end
+                else 
+                    for _, l in ipairs(lines) do l.Visible = false end 
+                end
+                return
+            end
+        end
+        -- Reset if out of range or not enemy
+        if char and char:FindFirstChild("HumanoidRootPart") then char.HumanoidRootPart.Size = Vector3.new(2, 2, 1) char.HumanoidRootPart.Transparency = 1 end
+        highlight.Enabled, box.Visible, boxFill.Visible, tracer.Visible, nameTag.Visible, healthBar.Visible, healthBarOutline.Visible = false, false, false, false, false, false, false
+        for _, l in ipairs(lines) do l.Visible = false end
+    end)
+    table.insert(Connections, playerConn)
+end
+
+for _, p in pairs(Players:GetPlayers()) do ApplyPlayerLogic(p) end
+table.insert(Connections, Players.PlayerAdded:Connect(ApplyPlayerLogic))
+
+-- // TICK LOGIC
+table.insert(Connections, RunService.RenderStepped:Connect(function()
+    local myChar = LocalPlayer.Character
+    if myChar and myChar:FindFirstChild("Humanoid") then
+        myChar.Humanoid.WalkSpeed = Settings.Speed and Settings.SpeedValue or 16
+        if Settings.SpinBot and myChar:FindFirstChild("HumanoidRootPart") then
+            myChar.HumanoidRootPart.CFrame *= CFrame.Angles(0, math.rad(Settings.SpinSpeed), 0)
+        end
+    end
+    if Settings.Aimbot and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+        local target, closest = nil, 200
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("Head") and IsEnemy(p) then
+                local pos, onScreen = Camera:WorldToViewportPoint(p.Character.Head.Position)
+                if onScreen then
+                    local dist = (Vector2.new(pos.X, pos.Y) - Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)).Magnitude
+                    if dist < closest then closest = dist; target = p.Character.Head end
+                end
+            end
+        end
+        if target then Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(Camera.CFrame.Position, target.Position), 1/math.max(Settings.AimbotSmooth, 1)) end
+    end
+end))
+
+-- // NOCLIP LOGIC
+table.insert(Connections, RunService.Stepped:Connect(function()
+    if Settings.NoClip and LocalPlayer.Character then
+        for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end))
+
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if ListeningForKey then
+        if input.UserInputType == Enum.UserInputType.Keyboard then
+            ListeningForKey.Callback(input.KeyCode)
+            ListeningForKey.Button.Text = input.KeyCode.Name
+            ListeningForKey = nil
+        end
+        return
+    end
+    if gpe then return end
+    if input.KeyCode == Settings.MenuKey then
+        Settings.Visible = not Settings.Visible
+        MainFrame.Visible = Settings.Visible
+    elseif input.KeyCode == Settings.SpeedKey then
+        Settings.Speed = not Settings.Speed
+        SpeedLabel.Text = "Speed ["..Settings.SpeedKey.Name.."]: " .. (Settings.Speed and "ON" or "OFF")
+        SpeedLabel.TextColor3 = Settings.Speed and Color3.new(0, 1, 0) or Color3.new(1, 0, 0)
+    elseif input.KeyCode == Settings.NoClipKey then
+        Settings.NoClip = not Settings.NoClip
+        NoClipLabel.Text = "WallHack ["..Settings.NoClipKey.Name.."]: " .. (Settings.NoClip and "ON" or "OFF")
+        NoClipLabel.TextColor3 = Settings.NoClip and Color3.new(0, 1, 0) or Color3.new(1, 0, 0)
+    end
+end)
+
+CloseButton.MouseButton1Click:Connect(function()
+    for _, p in pairs(Players:GetPlayers()) do
+        if p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+            p.Character.HumanoidRootPart.Size = Vector3.new(2, 2, 1) p.Character.HumanoidRootPart.Transparency = 1
+        end
+    end
+    for _, o in pairs(AllDrawingObjects) do pcall(function() o:Remove() end) end
+    for _, c in pairs(Connections) do c:Disconnect() end
+    for _, h in pairs(AllCharms) do h:Destroy() end
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then LocalPlayer.Character.Humanoid.WalkSpeed = 16 end
+    ScreenGui:Destroy()
+end)
